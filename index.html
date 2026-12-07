@@ -1,0 +1,1274 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sudoku 16x16 - Comparador AG Puro vs Memético</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --text: #f8fafc;
+      --accent: #38bdf8;
+      --accent-mem: #a855f7;
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --border-light: #475569;
+      --border-thick: #f8fafc;
+    }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      margin: 0;
+      padding: 16px 20px 30px 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .selector-modo {
+      display: flex;
+      background-color: #0b1120;
+      padding: 5px;
+      border-radius: 12px;
+      border: 1px solid #334155;
+      margin-bottom: 14px;
+      gap: 6px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+    }
+    .tab-btn {
+      padding: 10px 20px;
+      border-radius: 8px;
+      border: none;
+      background: transparent;
+      color: #94a3b8;
+      font-weight: 700;
+      font-size: 0.92rem;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .tab-btn:hover { color: #ffffff; }
+    .tab-btn.activo-puro { background-color: var(--accent); color: #082f49; }
+    .tab-btn.activo-mem { background-color: var(--accent-mem); color: #ffffff; }
+    h1 {
+      margin: 0 0 4px 0;
+      font-size: 1.45rem;
+      color: var(--accent);
+      text-align: center;
+      transition: color 0.2s;
+    }
+    .subtitulo-modo {
+      margin: 0 0 16px 0;
+      font-size: 0.85rem;
+      color: #94a3b8;
+      text-align: center;
+      max-width: 760px;
+    }
+    .contenedor {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 24px;
+      justify-content: center;
+      align-items: flex-start;
+      max-width: 1150px;
+    }
+    .tablero {
+      display: grid;
+      grid-template-columns: repeat(16, 32px);
+      grid-template-rows: repeat(16, 32px);
+      width: fit-content;
+      height: fit-content;
+      align-self: flex-start;
+      border: 3px solid var(--border-thick);
+      background-color: #0b1120;
+      user-select: none;
+      box-sizing: border-box;
+    }
+    .celda {
+      width: 32px;
+      height: 32px;
+      box-sizing: border-box;
+      border: 1px solid var(--border-light);
+      background: transparent;
+      color: var(--accent);
+      text-align: center;
+      font-size: 15px;
+      font-weight: 600;
+      text-transform: uppercase;
+      outline: none;
+      padding: 0;
+      margin: 0;
+      display: block;
+    }
+    .celda:focus { background-color: rgba(56, 189, 248, 0.2); }
+    .celda.fija { background-color: #334155; color: #ffffff; font-weight: 800; }
+    .celda.deducida { background-color: #2e1065; color: #e9d5ff; font-weight: 700; }
+    .celda.resuelta { color: var(--success); }
+    .borde-der { border-right: 2.5px solid var(--border-thick) !important; }
+    .borde-inf { border-bottom: 2.5px solid var(--border-thick) !important; }
+    .panel {
+      background-color: var(--panel);
+      padding: 18px;
+      border-radius: 12px;
+      width: 350px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.4);
+    }
+    .grupo-control { display: flex; flex-direction: column; gap: 4px; }
+    label {
+      font-size: 0.82rem;
+      color: #cbd5e1;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .badge-auto {
+      font-size: 0.7rem;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background-color: rgba(34, 197, 94, 0.2);
+      color: #4ade80;
+      border: 1px solid rgba(34, 197, 94, 0.4);
+    }
+    .badge-manual {
+      font-size: 0.7rem;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background-color: rgba(245, 158, 11, 0.2);
+      color: #fbbf24;
+      border: 1px solid rgba(245, 158, 11, 0.4);
+    }
+    input[type="number"], input[type="range"] {
+      width: 100%;
+      padding: 5px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border-light);
+      background: #0f172a;
+      color: white;
+      box-sizing: border-box;
+    }
+    .botones { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    button {
+      padding: 9px 10px;
+      border: none;
+      border-radius: 6px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: opacity 0.2s;
+      font-size: 0.85rem;
+    }
+    button:hover { opacity: 0.9; }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn-precargado { background-color: #0284c7; color: white; grid-column: span 2; }
+    .btn-gen { background-color: #6366f1; color: white; }
+    .btn-limpiar { background-color: #475569; color: white; }
+    .btn-recalibrar {
+      background-color: #334155;
+      color: #38bdf8;
+      border: 1px solid #475569;
+      grid-column: span 2;
+      font-size: 0.78rem;
+      padding: 6px;
+    }
+    .btn-iniciar {
+      background-color: var(--success);
+      color: #052e16;
+      grid-column: span 2;
+      font-size: 0.98rem;
+      padding: 11px;
+    }
+    .btn-detener {
+      background-color: var(--danger);
+      color: white;
+      grid-column: span 2;
+      font-size: 0.98rem;
+      padding: 11px;
+    }
+    .btn-pdf { background-color: #3b82f6; color: white; grid-column: span 2; font-size: 0.85rem; }
+    .chk-auto-pdf {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.8rem;
+      color: #cbd5e1;
+      cursor: pointer;
+      user-select: none;
+    }
+    .stats {
+      background-color: #0f172a;
+      padding: 10px;
+      border-radius: 8px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      font-size: 0.85rem;
+    }
+    .stat-box span { display: block; font-size: 0.7rem; color: #94a3b8; }
+    .stat-box strong { font-size: 1.02rem; color: var(--accent); }
+    .grafica-box {
+      background-color: #0b1120;
+      border: 1px solid #334155;
+      border-radius: 6px;
+      padding: 6px;
+    }
+    .grafica-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.72rem;
+      color: #94a3b8;
+      margin-bottom: 4px;
+    }
+    canvas { width: 100%; height: 90px; display: block; }
+    .log {
+      background-color: #0b1120;
+      padding: 8px;
+      border-radius: 6px;
+      height: 75px;
+      overflow-y: auto;
+      font-family: monospace;
+      font-size: 0.74rem;
+      color: #94a3b8;
+      border: 1px solid #334155;
+    }
+  </style>
+</head>
+<body>
+  <div class="selector-modo">
+    <button id="tab-puro" class="tab-btn activo-puro" onclick="cambiarModo('puro')">🧬 Algoritmo Genético Puro</button>
+    <button id="tab-mem" class="tab-btn" onclick="cambiarModo('memetico')">🧠 Algoritmo Memético (AG + Búsqueda Local)</button>
+  </div>
+
+  <h1 id="titulo-principal">Sudoku 16×16 — Algoritmo Genético Puro</h1>
+  <p id="subtitulo-principal" class="subtitulo-modo">
+    Enfoque estrictamente evolutivo: permutación aleatoria por filas, selección por torneo, cruce uniforme, mutación swap e inyección genética (sin heurísticas de dominio).
+  </p>
+
+  <div class="contenedor">
+    <div id="tablero" class="tablero"></div>
+
+    <div class="panel">
+      <div class="botones">
+        <button class="btn-precargado" id="btn-precargado" onclick="cargarPrecargado1()">📋 Precargado #1 (1sudoku.com — 122 pistas)</button>
+      </div>
+
+      <div class="grupo-control">
+        <label>
+          <span>Pistas tablero aleatorio: <strong id="lbl-pistas">180</strong></span>
+          <span id="lbl-pistas-actuales" style="color:#38bdf8;">Actual: 122/256</span>
+        </label>
+        <input type="range" id="inp-pistas" min="110" max="220" value="180" oninput="document.getElementById('lbl-pistas').innerText = this.value">
+      </div>
+
+      <div class="botones">
+        <button class="btn-gen" id="btn-generar" onclick="generarAleatorio()">🎲 Aleatorio</button>
+        <button class="btn-limpiar" id="btn-limpiar" onclick="limpiarTablero()">🧹 Limpiar</button>
+      </div>
+
+      <hr style="border-color: #334155; width: 100%; margin: 2px 0;">
+
+      <div class="grupo-control">
+        <label>
+          <span>Tamaño de Población:</span>
+          <span id="badge-modo" class="badge-auto">Auto-ajuste ON</span>
+        </label>
+        <input type="number" id="inp-pob" value="800" min="50" max="2500" step="50" oninput="activarModoManual()">
+      </div>
+
+      <div class="grupo-control">
+        <label>
+          <span>Mutación Base: <strong id="lbl-mut">0.08</strong></span>
+          <span id="lbl-info-mut" style="font-size:0.72rem; color:#94a3b8;">Swap aleatorio</span>
+        </label>
+        <input type="range" id="inp-mut" min="0.02" max="0.30" step="0.01" value="0.08" oninput="document.getElementById('lbl-mut').innerText = this.value; activarModoManual();">
+      </div>
+
+      <div class="botones">
+        <button class="btn-recalibrar" id="btn-recalibrar" onclick="recalibrarAutomatico()">⚙️ Recalibrar Población y Mutación Óptimas</button>
+      </div>
+
+      <label class="chk-auto-pdf">
+        <input type="checkbox" id="chk-auto-pdf" checked>
+        Descargar reporte PDF automáticamente al finalizar
+      </label>
+
+      <div class="botones">
+        <button class="btn-iniciar" id="btn-iniciar" onclick="iniciarEvolucion()">▶ Iniciar Evolución</button>
+        <button class="btn-detener" id="btn-detener" onclick="detenerEvolucion(true)" style="display:none;">⏹ Detener y Finalizar</button>
+        <button class="btn-pdf" id="btn-pdf" onclick="generarPDF()" disabled>📄 Descargar PDF Manualmente</button>
+      </div>
+
+      <div class="stats">
+        <div class="stat-box"><span>Generación</span><strong id="st-gen">0</strong></div>
+        <div class="stat-box"><span>Errores (Fitness)</span><strong id="st-err">-</strong></div>
+        <div class="stat-box"><span>Tiempo (s)</span><strong id="st-time">0.0</strong></div>
+        <div class="stat-box"><span>Fitness Inicial</span><strong id="st-init">-</strong></div>
+        <div class="stat-box"><span>Reinicios</span><strong id="st-rei">0</strong></div>
+        <div class="stat-box"><span>Vel. (gen/s)</span><strong id="st-vel">0</strong></div>
+      </div>
+
+      <div class="grafica-box">
+        <div class="grafica-header">
+          <span>Curva de Convergencia (Fitness vs. Generación)</span>
+          <span style="color:#f59e0b;">● Reinicio</span>
+        </div>
+        <canvas id="grafica" width="330" height="90"></canvas>
+      </div>
+
+      <div class="log" id="log">Listo. Selecciona el modo arriba y pulsa "Iniciar Evolución".</div>
+    </div>
+  </div>
+
+  <script>
+    const N = 16;
+    const SUB = 4;
+    const SIMBOLOS = "123456789ABCDEFG";
+
+    // Tablero completo de 16x16 (122 pistas reales)
+    const SUDOKU_PRECARGADO_1 = [
+      [ 1, 0, 0,15,11,12,16, 0, 0, 0, 0, 0, 0, 4, 5, 9],
+      [ 0,10, 0, 0, 0, 5, 1, 0, 0,11, 0, 4,12, 0,13, 7],
+      [ 0, 0, 3, 0, 0, 7, 0, 0, 0, 6, 0,16, 0, 0, 0,10],
+      [13, 0, 0, 4,10, 0, 0, 8, 2, 0, 0, 3, 0, 0,15, 0],
+      [ 4, 0, 0,11, 0,10, 0,16, 7, 8, 0, 2,14, 5,12, 0],
+      [12, 6,10, 0, 5, 9, 0, 2, 1, 4,14, 0, 0, 0, 0, 0],
+      [ 3, 8, 0, 0, 0, 0, 0, 0, 0, 5,16, 9, 0, 7, 1, 0],
+      [ 0, 0, 0, 5, 8, 6, 0, 0,13, 0,12,11,15, 0, 0, 0],
+      [ 0, 0, 0, 7,13, 4, 0, 5, 0, 0, 3, 8,16, 0, 0, 0],
+      [ 0, 2, 4, 0,12, 3,10, 0, 0, 0, 0, 0, 0, 0, 7,14],
+      [ 0, 0, 0, 0, 0, 1, 8, 9,16, 0, 7,13, 0, 6, 4,15],
+      [ 0,13, 6,14, 7, 0, 2,15,11, 0, 4, 0, 1, 0, 0, 3],
+      [ 0,12, 0, 0, 3, 0, 0,10, 4, 0, 0, 6, 7, 0, 0, 5],
+      [14, 0, 0, 0, 9, 0,11, 0, 0, 0, 2, 0, 0, 3, 0, 0],
+      [ 2, 7, 0, 6,16, 0, 5, 0, 0, 1,13, 0, 0, 0,14, 0],
+      [ 9, 3,15, 0, 0, 0, 0, 0, 0, 7,11,14, 4, 0, 0, 8]
+    ];
+
+    let modoAlgoritmo = "puro";
+    let inputs = [];
+    let tableroOriginal = [];
+    let tableroTrabajo = [];
+    let esFijo = [];
+    let esDeducida = [];
+    let editablesPorFila = [];
+    let ejecutando = false;
+    let animacionId = null;
+    let autoAjusteActivo = true;
+    let origenTablero = "Precargado #1 (1sudoku.com — 122 pistas)";
+    let historialFitness = [];
+    let puntosReinicio = [];
+    let tiempoInicio = 0;
+    let ultimaCorrida = null;
+
+    const canvas = document.getElementById("grafica");
+    const ctx = canvas.getContext("2d");
+
+    function cambiarModo(nuevoModo) {
+      if (ejecutando) detenerEvolucion(false);
+      modoAlgoritmo = nuevoModo;
+
+      const tabPuro = document.getElementById("tab-puro");
+      const tabMem = document.getElementById("tab-mem");
+      const titulo = document.getElementById("titulo-principal");
+      const subtitulo = document.getElementById("subtitulo-principal");
+      const infoMut = document.getElementById("lbl-info-mut");
+
+      if (modoAlgoritmo === "puro") {
+        tabPuro.className = "tab-btn activo-puro";
+        tabMem.className = "tab-btn";
+        titulo.innerText = "Sudoku 16×16 — Algoritmo Genético Puro";
+        titulo.style.color = "#38bdf8";
+        subtitulo.innerText = "Enfoque estrictamente evolutivo: permutación aleatoria por filas, selección por torneo, cruce uniforme, mutación swap e inyección genética (sin heurísticas de dominio).";
+        infoMut.innerText = "Swap aleatorio";
+      } else {
+        tabPuro.className = "tab-btn";
+        tabMem.className = "tab-btn activo-mem";
+        titulo.innerText = "Sudoku 16×16 — Algoritmo Memético (AG + Búsqueda Local)";
+        titulo.style.color = "#c084fc";
+        subtitulo.innerText = "Enfoque híbrido evolutivo: combina el Algoritmo Genético con propagación inicial de dominio (Naked/Hidden Singles) y búsqueda local Hill-Climbing.";
+        infoMut.innerText = "Dirigida + Hill-Climbing";
+      }
+
+      if (autoAjusteActivo) recalibrarAutomatico();
+      agregarLog(`Modo cambiado a: ${modoAlgoritmo === "puro" ? "Algoritmo Genético Puro" : "Algoritmo Memético"}.`);
+    }
+
+    const contenedorTablero = document.getElementById("tablero");
+    for (let r = 0; r < N; r++) {
+      inputs[r] = [];
+      for (let c = 0; c < N; c++) {
+        const inp = document.createElement("input");
+        inp.type = "text";
+        inp.maxLength = 1;
+        inp.className = "celda";
+        if ((c + 1) % SUB === 0 && c < N - 1) inp.classList.add("borde-der");
+        if ((r + 1) % SUB === 0 && r < N - 1) inp.classList.add("borde-inf");
+
+        inp.addEventListener("input", (e) => {
+          const val = e.target.value.toUpperCase();
+          if (SIMBOLOS.includes(val)) {
+            e.target.value = val;
+            e.target.classList.add("fija");
+          } else {
+            e.target.value = "";
+            e.target.classList.remove("fija");
+          }
+          origenTablero = "Manual / Personalizado";
+          actualizarConteoYCalibracion();
+        });
+
+        contenedorTablero.appendChild(inp);
+        inputs[r][c] = inp;
+      }
+    }
+
+    function contarPistasEnPantalla() {
+      let count = 0;
+      for (let r = 0; r < N; r++) {
+        for (let c = 0; c < N; c++) {
+          if (SIMBOLOS.includes(inputs[r][c].value.toUpperCase())) count++;
+        }
+      }
+      return count;
+    }
+
+    function actualizarConteoYCalibracion() {
+      const pistas = contarPistasEnPantalla();
+      document.getElementById("lbl-pistas-actuales").innerText = `Actual: ${pistas}/256`;
+      if (autoAjusteActivo) aplicarParametrosOptimos(pistas);
+    }
+
+    function aplicarParametrosOptimos(pistas) {
+      const vacias = 256 - pistas;
+      let pobOptima, mutOptima;
+
+      if (modoAlgoritmo === "puro") {
+        if (vacias <= 60) { pobOptima = 400; mutOptima = 0.06; }
+        else if (vacias <= 90) { pobOptima = 600; mutOptima = 0.07; }
+        else if (vacias <= 120) { pobOptima = 800; mutOptima = 0.08; }
+        else { pobOptima = 1000; mutOptima = 0.09; }
+      } else {
+        if (vacias <= 80) { pobOptima = 100; mutOptima = 0.12; }
+        else if (vacias <= 120) { pobOptima = 150; mutOptima = 0.15; }
+        else { pobOptima = 200; mutOptima = 0.18; }
+      }
+
+      document.getElementById("inp-pob").value = pobOptima;
+      document.getElementById("inp-mut").value = mutOptima.toFixed(2);
+      document.getElementById("lbl-mut").innerText = mutOptima.toFixed(2);
+    }
+
+    function activarModoManual() {
+      autoAjusteActivo = false;
+      const badge = document.getElementById("badge-modo");
+      badge.innerText = "Manual";
+      badge.className = "badge-manual";
+    }
+
+    function recalibrarAutomatico() {
+      autoAjusteActivo = true;
+      const badge = document.getElementById("badge-modo");
+      badge.innerText = "Auto-ajuste ON";
+      badge.className = "badge-auto";
+      aplicarParametrosOptimos(contarPistasEnPantalla());
+    }
+
+    function agregarLog(mensaje) {
+      const log = document.getElementById("log");
+      log.innerHTML += `<div>> ${mensaje}</div>`;
+      log.scrollTop = log.scrollHeight;
+    }
+
+    function limpiarGrafica() {
+      ctx.fillStyle = "#0b1120";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+
+    function dibujarGrafica() {
+      limpiarGrafica();
+      if (historialFitness.length < 2) return;
+
+      const w = canvas.width, h = canvas.height, pad = 8;
+      const maxErr = Math.max(...historialFitness, 10);
+      const totalPts = historialFitness.length;
+
+      ctx.strokeStyle = modoAlgoritmo === "puro" ? "#38bdf8" : "#c084fc";
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+
+      for (let i = 0; i < totalPts; i++) {
+        const x = pad + (i / (totalPts - 1)) * (w - pad * 2);
+        const y = h - pad - (historialFitness[i] / maxErr) * (h - pad * 2);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+
+      ctx.fillStyle = "#f59e0b";
+      for (const idxReinicio of puntosReinicio) {
+        if (idxReinicio < totalPts) {
+          const x = pad + (idxReinicio / (totalPts - 1)) * (w - pad * 2);
+          const y = h - pad - (historialFitness[idxReinicio] / maxErr) * (h - pad * 2);
+          ctx.beginPath();
+          ctx.arc(x, y, 2.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+
+    function limpiarTablero() {
+      detenerEvolucion(false);
+      for (let r = 0; r < N; r++) {
+        for (let c = 0; c < N; c++) {
+          inputs[r][c].value = "";
+          inputs[r][c].className = "celda";
+          if ((c + 1) % SUB === 0 && c < N - 1) inputs[r][c].classList.add("borde-der");
+          if ((r + 1) % SUB === 0 && r < N - 1) inputs[r][c].classList.add("borde-inf");
+        }
+      }
+      document.getElementById("st-gen").innerText = "0";
+      document.getElementById("st-err").innerText = "-";
+      document.getElementById("st-init").innerText = "-";
+      document.getElementById("st-rei").innerText = "0";
+      document.getElementById("st-time").innerText = "0.0";
+      document.getElementById("st-vel").innerText = "0";
+      document.getElementById("btn-pdf").disabled = true;
+      limpiarGrafica();
+      actualizarConteoYCalibracion();
+      document.getElementById("log").innerHTML = "Tablero limpio.";
+    }
+
+    function cargarPrecargado1() {
+      limpiarTablero();
+      origenTablero = "Precargado #1 (1sudoku.com — 122 pistas)";
+      let count = 0;
+      for (let r = 0; r < N; r++) {
+        for (let c = 0; c < N; c++) {
+          const val = SUDOKU_PRECARGADO_1[r][c];
+          if (val !== 0) {
+            inputs[r][c].value = SIMBOLOS[val - 1];
+            inputs[r][c].classList.add("fija");
+            count++;
+          }
+        }
+      }
+      actualizarConteoYCalibracion();
+      agregarLog(`Cargado Precargado #1 (${count} pistas).`);
+    }
+
+    function barajar(arr) {
+      const copia = [...arr];
+      for (let i = copia.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copia[i], copia[j]] = [copia[j], copia[i]];
+      }
+      return copia;
+    }
+
+    function generarAleatorio() {
+      limpiarTablero();
+      const pistas = parseInt(document.getElementById("inp-pistas").value);
+      origenTablero = `Aleatorio (${pistas} pistas)`;
+
+      const patron = (r, c) => (SUB * (r % SUB) + Math.floor(r / SUB) + c) % N;
+      const base = [0, 1, 2, 3];
+      const filas = barajar(base).flatMap(g => barajar(base).map(r => g * SUB + r));
+      const cols = barajar(base).flatMap(g => barajar(base).map(c => g * SUB + c));
+      const nums = barajar(Array.from({ length: N }, (_, i) => i + 1));
+
+      let completo = Array.from({ length: N }, (_, r) =>
+        Array.from({ length: N }, (_, c) => nums[patron(filas[r], cols[c])])
+      );
+
+      let indices = barajar(Array.from({ length: N * N }, (_, i) => i));
+      let aVaciar = (N * N) - pistas;
+      for (let i = 0; i < aVaciar; i++) {
+        let idx = indices[i];
+        completo[Math.floor(idx / N)][idx % N] = 0;
+      }
+
+      for (let r = 0; r < N; r++) {
+        for (let c = 0; c < N; c++) {
+          if (completo[r][c] !== 0) {
+            inputs[r][c].value = SIMBOLOS[completo[r][c] - 1];
+            inputs[r][c].classList.add("fija");
+          }
+        }
+      }
+      actualizarConteoYCalibracion();
+      agregarLog(`Tablero aleatorio generado (${pistas} pistas).`);
+    }
+
+    function leerTableroDePantalla() {
+      tableroOriginal = Array.from({ length: N }, () => Array(N).fill(0));
+      tableroTrabajo = Array.from({ length: N }, () => Array(N).fill(0));
+      esFijo = Array.from({ length: N }, () => Array(N).fill(false));
+      esDeducida = Array.from({ length: N }, () => Array(N).fill(false));
+      let contadorPistas = 0;
+
+      for (let r = 0; r < N; r++) {
+        for (let c = 0; c < N; c++) {
+          const val = inputs[r][c].value.toUpperCase();
+          if (val && SIMBOLOS.includes(val)) {
+            const num = SIMBOLOS.indexOf(val) + 1;
+            tableroOriginal[r][c] = num;
+            tableroTrabajo[r][c] = num;
+            esFijo[r][c] = true;
+            inputs[r][c].classList.add("fija");
+            contadorPistas++;
+          } else {
+            inputs[r][c].classList.remove("fija", "deducida", "resuelta");
+          }
+        }
+      }
+      return contadorPistas;
+    }
+
+    function validarTableroInicial() {
+      for (let i = 0; i < N; i++) {
+        const vistosFila = new Set(), vistosCol = new Set();
+        for (let j = 0; j < N; j++) {
+          const vf = tableroOriginal[i][j];
+          if (vf !== 0) {
+            if (vistosFila.has(vf)) return `Símbolo '${SIMBOLOS[vf - 1]}' repetido en Fila ${i + 1}`;
+            vistosFila.add(vf);
+          }
+          const vc = tableroOriginal[j][i];
+          if (vc !== 0) {
+            if (vistosCol.has(vc)) return `Símbolo '${SIMBOLOS[vc - 1]}' repetido en Columna ${i + 1}`;
+            vistosCol.add(vc);
+          }
+        }
+      }
+      for (let fb = 0; fb < N; fb += SUB) {
+        for (let cb = 0; cb < N; cb += SUB) {
+          const vistosBloque = new Set();
+          for (let r = fb; r < fb + SUB; r++) {
+            for (let c = cb; c < cb + SUB; c++) {
+              const vb = tableroOriginal[r][c];
+              if (vb !== 0) {
+                if (vistosBloque.has(vb)) return `Símbolo '${SIMBOLOS[vb - 1]}' repetido en Bloque (${fb / SUB + 1}, ${cb / SUB + 1})`;
+                vistosBloque.add(vb);
+              }
+            }
+          }
+        }
+      }
+      return null;
+    }
+
+    // Propagación completa (Naked Singles + Hidden Singles) para Modo Memético
+    function propagacionInicialMemetica() {
+      let deducidas = 0, progreso = true;
+      const fijarCelda = (r, c, val) => {
+        tableroTrabajo[r][c] = val;
+        esFijo[r][c] = true;
+        esDeducida[r][c] = true;
+        inputs[r][c].value = SIMBOLOS[val - 1];
+        inputs[r][c].classList.add("deducida");
+        deducidas++;
+        progreso = true;
+      };
+
+      while (progreso) {
+        progreso = false;
+        const filaMask = new Int32Array(N);
+        const colMask = new Int32Array(N);
+        const boxMask = new Int32Array(N);
+
+        for (let r = 0; r < N; r++) {
+          for (let c = 0; c < N; c++) {
+            const v = tableroTrabajo[r][c];
+            if (v !== 0) {
+              const bit = 1 << v;
+              filaMask[r] |= bit;
+              colMask[c] |= bit;
+              boxMask[Math.floor(r / SUB) * SUB + Math.floor(c / SUB)] |= bit;
+            }
+          }
+        }
+
+        const cand = Array.from({ length: N }, (_, r) =>
+          Array.from({ length: N }, (_, c) => {
+            if (tableroTrabajo[r][c] !== 0) return 0;
+            const bIdx = Math.floor(r / SUB) * SUB + Math.floor(c / SUB);
+            return (~(filaMask[r] | colMask[c] | boxMask[bIdx])) & 0x1FFFE;
+          })
+        );
+
+        // 1. Naked Singles
+        for (let r = 0; r < N; r++) {
+          for (let c = 0; c < N; c++) {
+            const m = cand[r][c];
+            if (m !== 0 && (m & (m - 1)) === 0) {
+              fijarCelda(r, c, Math.log2(m));
+            }
+          }
+        }
+        if (progreso) continue;
+
+        // 2. Hidden Singles en Filas y Columnas
+        for (let i = 0; i < N; i++) {
+          for (let v = 1; v <= N; v++) {
+            const bit = 1 << v;
+            let countR = 0, lastC = -1;
+            let countC = 0, lastR = -1;
+            for (let j = 0; j < N; j++) {
+              if ((cand[i][j] & bit) !== 0) { countR++; lastC = j; }
+              if ((cand[j][i] & bit) !== 0) { countC++; lastR = j; }
+            }
+            if (countR === 1 && tableroTrabajo[i][lastC] === 0) fijarCelda(i, lastC, v);
+            if (countC === 1 && tableroTrabajo[lastR][i] === 0) fijarCelda(lastR, i, v);
+          }
+        }
+        if (progreso) continue;
+
+        // 3. Hidden Singles en Subcuadros 4x4
+        for (let fb = 0; fb < N; fb += SUB) {
+          for (let cb = 0; cb < N; cb += SUB) {
+            for (let v = 1; v <= N; v++) {
+              const bit = 1 << v;
+              let countB = 0, br = -1, bc = -1;
+              for (let r = fb; r < fb + SUB; r++) {
+                for (let c = cb; c < cb + SUB; c++) {
+                  if ((cand[r][c] & bit) !== 0) { countB++; br = r; bc = c; }
+                }
+              }
+              if (countB === 1 && tableroTrabajo[br][bc] === 0) fijarCelda(br, bc, v);
+            }
+          }
+        }
+      }
+      return deducidas;
+    }
+
+    function pintarMejorIndividuo(genesFlat, esSolucion = false) {
+      for (let r = 0; r < N; r++) {
+        const offset = r * N;
+        for (let c = 0; c < N; c++) {
+          if (!esFijo[r][c]) {
+            inputs[r][c].value = SIMBOLOS[genesFlat[offset + c] - 1];
+            if (esSolucion) inputs[r][c].classList.add("resuelta");
+          }
+        }
+      }
+    }
+
+    const conteoCol = new Int32Array(N + 1);
+    const conteoBox = new Int32Array(N + 1);
+
+    function calcularFitnessFlat(genes) {
+      let errores = 0;
+      for (let c = 0; c < N; c++) {
+        conteoCol.fill(0);
+        for (let r = 0; r < N; r++) {
+          const val = genes[r * N + c];
+          if (conteoCol[val] > 0) errores++;
+          conteoCol[val]++;
+        }
+      }
+      for (let fb = 0; fb < N; fb += SUB) {
+        for (let cb = 0; cb < N; cb += SUB) {
+          conteoBox.fill(0);
+          for (let r = fb; r < fb + SUB; r++) {
+            const rowOff = r * N;
+            for (let c = cb; c < cb + SUB; c++) {
+              const val = genes[rowOff + c];
+              if (conteoBox[val] > 0) errores++;
+              conteoBox[val]++;
+            }
+          }
+        }
+      }
+      return errores;
+    }
+
+    function crearIndividuoFlat() {
+      const genes = new Uint8Array(256);
+      for (let r = 0; r < N; r++) {
+        const presentes = new Uint8Array(N + 1);
+        const faltantes = [];
+        for (let c = 0; c < N; c++) {
+          const val = tableroTrabajo[r][c];
+          genes[r * N + c] = val;
+          if (val !== 0) presentes[val] = 1;
+        }
+        for (let num = 1; num <= N; num++) {
+          if (!presentes[num]) faltantes.push(num);
+        }
+        for (let i = faltantes.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [faltantes[i], faltantes[j]] = [faltantes[j], faltantes[i]];
+        }
+        let idx = 0;
+        const editables = editablesPorFila[r];
+        for (let i = 0; i < editables.length; i++) {
+          genes[r * N + editables[i]] = faltantes[idx++];
+        }
+      }
+      return genes;
+    }
+
+    function cruzarUniformeFlat(p1, p2) {
+      const hijo = new Uint8Array(256);
+      for (let r = 0; r < N; r++) {
+        const src = Math.random() < 0.5 ? p1 : p2;
+        const offset = r * N;
+        for (let c = 0; c < N; c++) hijo[offset + c] = src[offset + c];
+      }
+      return hijo;
+    }
+
+    // Mutación Estrictamente Pura (Swap aleatorio)
+    function mutarPuraFlat(genes, tasa) {
+      for (let r = 0; r < N; r++) {
+        if (Math.random() < tasa) {
+          const editables = editablesPorFila[r];
+          if (editables.length >= 2) {
+            const offset = r * N;
+            const i1 = Math.floor(Math.random() * editables.length);
+            let i2 = Math.floor(Math.random() * (editables.length - 1));
+            if (i2 >= i1) i2++;
+            const idx1 = offset + editables[i1];
+            const idx2 = offset + editables[i2];
+            const tmp = genes[idx1];
+            genes[idx1] = genes[idx2];
+            genes[idx2] = tmp;
+          }
+        }
+      }
+    }
+
+    // Búsqueda Local Hill-Climbing exhaustiva por fila (Modo Memético)
+    function busquedaLocalMemeticaFlat(genes, tasa) {
+      let fitActual = calcularFitnessFlat(genes);
+      if (fitActual === 0) return;
+
+      for (let r = 0; r < N; r++) {
+        const editables = editablesPorFila[r];
+        if (editables.length < 2) continue;
+
+        const offset = r * N;
+        if (Math.random() < tasa) {
+          const i1 = Math.floor(Math.random() * editables.length);
+          let i2 = Math.floor(Math.random() * (editables.length - 1));
+          if (i2 >= i1) i2++;
+          const idx1 = offset + editables[i1], idx2 = offset + editables[i2];
+          [genes[idx1], genes[idx2]] = [genes[idx2], genes[idx1]];
+          fitActual = calcularFitnessFlat(genes);
+        }
+
+        for (let i = 0; i < editables.length - 1; i++) {
+          for (let j = i + 1; j < editables.length; j++) {
+            const idx1 = offset + editables[i];
+            const idx2 = offset + editables[j];
+            const tmp = genes[idx1];
+            genes[idx1] = genes[idx2];
+            genes[idx2] = tmp;
+
+            const nuevoFit = calcularFitnessFlat(genes);
+            if (nuevoFit < fitActual) {
+              fitActual = nuevoFit;
+              if (fitActual === 0) return;
+            } else {
+              genes[idx2] = genes[idx1];
+              genes[idx1] = tmp;
+            }
+          }
+        }
+      }
+    }
+
+    function seleccionarTorneo(poblacion) {
+      const len = poblacion.length;
+      let mejor = poblacion[Math.floor(Math.random() * len)];
+      for (let i = 0; i < 2; i++) {
+        const cand = poblacion[Math.floor(Math.random() * len)];
+        if (cand.fitness < mejor.fitness) mejor = cand;
+      }
+      return mejor.genes;
+    }
+
+    function iniciarEvolucion() {
+      const pistasInicialesReales = leerTableroDePantalla();
+      if (pistasInicialesReales === 0) {
+        agregarLog("⚠️ El tablero está vacío.");
+        return;
+      }
+
+      const errorValidacion = validarTableroInicial();
+      if (errorValidacion) {
+        agregarLog(`❌ Error: ${errorValidacion}.`);
+        return;
+      }
+
+      let deducidas = 0;
+      if (modoAlgoritmo === "memetico") {
+        deducidas = propagacionInicialMemetica();
+        if (deducidas > 0) agregarLog(`Propagación inicial dedujo ${deducidas} celdas.`);
+      }
+
+      editablesPorFila = [];
+      for (let r = 0; r < N; r++) {
+        const cols = [];
+        for (let c = 0; c < N; c++) {
+          if (!esFijo[r][c]) cols.push(c);
+        }
+        editablesPorFila.push(cols);
+      }
+
+      ejecutando = true;
+      document.getElementById("btn-iniciar").style.display = "none";
+      document.getElementById("btn-detener").style.display = "block";
+      document.getElementById("btn-generar").disabled = true;
+      document.getElementById("btn-limpiar").disabled = true;
+      document.getElementById("btn-precargado").disabled = true;
+      document.getElementById("btn-pdf").disabled = true;
+
+      const tamPob = parseInt(document.getElementById("inp-pob").value);
+      const mutBase = parseFloat(document.getElementById("inp-mut").value);
+      const numElites = Math.max(2, Math.floor(tamPob * 0.05));
+
+      let poblacion = Array.from({ length: tamPob }, () => {
+        const genes = crearIndividuoFlat();
+        if (modoAlgoritmo === "memetico") busquedaLocalMemeticaFlat(genes, 0);
+        return { genes, fitness: calcularFitnessFlat(genes) };
+      });
+
+      poblacion.sort((a, b) => a.fitness - b.fitness);
+      let mejorGlobalGenes = new Uint8Array(poblacion[0].genes);
+      let mejorGlobalFitness = poblacion[0].fitness;
+      const fitnessInicial = mejorGlobalFitness;
+
+      document.getElementById("st-init").innerText = fitnessInicial;
+      historialFitness = [fitnessInicial];
+      puntosReinicio = [];
+      tiempoInicio = performance.now();
+
+      let gen = 0, mejorLocal = mejorGlobalFitness, sinMejora = 0, reinicios = 0;
+      let tasaActual = mutBase;
+
+      const nombreModo = modoAlgoritmo === "puro"
+        ? "Algoritmo Genético Puro"
+        : "Algoritmo Memético (AG + Búsqueda Local)";
+
+      agregarLog(`Iniciando ${nombreModo} (Pob: ${tamPob})...`);
+
+      function finalizarYReportar(estadoFinal, genesFinales, fitFinal, genFinal, tiempoSeg, velFinal) {
+        pintarMejorIndividuo(genesFinales, fitFinal === 0);
+        document.getElementById("st-gen").innerText = genFinal;
+        document.getElementById("st-err").innerText = fitFinal;
+        document.getElementById("st-time").innerText = tiempoSeg.toFixed(1);
+        document.getElementById("st-vel").innerText = velFinal;
+        dibujarGrafica();
+
+        const matrizFinal = [];
+        for (let r = 0; r < N; r++) {
+          const fila = [];
+          for (let c = 0; c < N; c++) fila.push(genesFinales[r * N + c]);
+          matrizFinal.push(fila);
+        }
+
+        ultimaCorrida = {
+          algoritmo: nombreModo,
+          origen: origenTablero,
+          estado: estadoFinal,
+          pistasIniciales: pistasInicialesReales,
+          deducidas: deducidas,
+          fitnessInicial,
+          fitnessFinal: fitFinal,
+          reduccionPct: fitnessInicial > 0
+            ? (((fitnessInicial - fitFinal) / fitnessInicial) * 100).toFixed(1)
+            : "100.0",
+          generaciones: genFinal,
+          tiempoSeg: tiempoSeg.toFixed(2),
+          velocidad: velFinal,
+          poblacion: tamPob,
+          mutacionBase: mutBase,
+          reinicios,
+          historial: [...historialFitness],
+          reiniciosIdx: [...puntosReinicio],
+          tableroOriginal: tableroOriginal.map(f => [...f]),
+          esDeducida: esDeducida.map(f => [...f]),
+          tableroFinal: matrizFinal,
+          fecha: new Date().toLocaleString()
+        };
+
+        document.getElementById("btn-pdf").disabled = false;
+        detenerEvolucion(false);
+
+        if (document.getElementById("chk-auto-pdf").checked) {
+          agregarLog("📄 Descargando reporte PDF automáticamente...");
+          setTimeout(() => generarPDF(), 300);
+        }
+      }
+
+      function pasoGeneracional() {
+        // CORRECCIÓN: si el usuario pulsó "Detener y Finalizar", cerrar la corrida
+        // y generar el reporte (antes simplemente se salía sin hacer nada).
+        if (!ejecutando) {
+          const elapsed = (performance.now() - tiempoInicio) / 1000;
+          const vel = Math.round(gen / Math.max(0.1, elapsed));
+          document.getElementById("st-rei").innerText = reinicios;
+          finalizarYReportar(
+            `DETENIDO (${mejorGlobalFitness} Conflictos)`,
+            mejorGlobalGenes, mejorGlobalFitness, gen, elapsed, vel
+          );
+          return;
+        }
+
+        const tiempoFrameInicio = performance.now();
+
+        while (performance.now() - tiempoFrameInicio < 32) {
+          poblacion.sort((a, b) => a.fitness - b.fitness);
+          const mejorActual = poblacion[0];
+
+          if (mejorActual.fitness < mejorGlobalFitness) {
+            mejorGlobalFitness = mejorActual.fitness;
+            mejorGlobalGenes = new Uint8Array(mejorActual.genes);
+          }
+
+          if (mejorGlobalFitness === 0) {
+            const elapsed = (performance.now() - tiempoInicio) / 1000;
+            const vel = Math.round(Math.max(1, gen) / Math.max(0.05, elapsed));
+            agregarLog(`🎉 ¡SOLUCIÓN ENCONTRADA en generación ${gen} (${elapsed.toFixed(2)}s)!`);
+            finalizarYReportar("RESUELTO (0 Conflictos)", mejorGlobalGenes, 0, gen, elapsed, vel);
+            return;
+          }
+
+          if (mejorActual.fitness < mejorLocal) {
+            mejorLocal = mejorActual.fitness;
+            sinMejora = 0;
+            tasaActual = mutBase;
+          } else {
+            sinMejora++;
+          }
+
+          const limiteSacudida = modoAlgoritmo === "puro" ? 500 : 25;
+          const limiteReinicio = modoAlgoritmo === "puro" ? 1300 : 60;
+
+          if (sinMejora === limiteSacudida) {
+            tasaActual = Math.min(0.30, mutBase * 2.5);
+          } else if (sinMejora >= limiteReinicio) {
+            reinicios++;
+            puntosReinicio.push(historialFitness.length);
+            agregarLog(`Gen ${gen}: Reinicio #${reinicios} (Récord global: ${mejorGlobalFitness} err).`);
+
+            poblacion = Array.from({ length: tamPob }, () => {
+              const genes = crearIndividuoFlat();
+              if (modoAlgoritmo === "memetico") busquedaLocalMemeticaFlat(genes, 0);
+              return { genes, fitness: calcularFitnessFlat(genes) };
+            });
+
+            mejorLocal = 999;
+            sinMejora = 0;
+            tasaActual = mutBase;
+            break;
+          }
+
+          if (gen % (modoAlgoritmo === "puro" ? 10 : 1) === 0) {
+            historialFitness.push(mejorGlobalFitness);
+          }
+
+          const nuevaPob = poblacion.slice(0, numElites).map(ind => ({
+            genes: new Uint8Array(ind.genes),
+            fitness: ind.fitness
+          }));
+
+          while (nuevaPob.length < tamPob) {
+            const p1 = seleccionarTorneo(poblacion);
+            const p2 = seleccionarTorneo(poblacion);
+            const hijoGenes = cruzarUniformeFlat(p1, p2);
+
+            if (modoAlgoritmo === "puro") {
+              mutarPuraFlat(hijoGenes, tasaActual);
+            } else {
+              busquedaLocalMemeticaFlat(hijoGenes, tasaActual);
+            }
+
+            nuevaPob.push({
+              genes: hijoGenes,
+              fitness: calcularFitnessFlat(hijoGenes)
+            });
+          }
+
+          poblacion = nuevaPob;
+          gen++;
+        }
+
+        const elapsed = (performance.now() - tiempoInicio) / 1000;
+        const vel = Math.round(gen / Math.max(0.1, elapsed));
+        pintarMejorIndividuo(mejorGlobalGenes, false);
+
+        document.getElementById("st-gen").innerText = gen;
+        document.getElementById("st-err").innerText = mejorGlobalFitness;
+        document.getElementById("st-time").innerText = elapsed.toFixed(1);
+        document.getElementById("st-rei").innerText = reinicios;
+        document.getElementById("st-vel").innerText = vel;
+        dibujarGrafica();
+
+        animacionId = requestAnimationFrame(pasoGeneracional);
+      }
+
+      animacionId = requestAnimationFrame(pasoGeneracional);
+    }
+
+    function detenerEvolucion(generarReporte = false) {
+      if (generarReporte && ejecutando) {
+        // Solo marca la bandera; pasoGeneracional cierra la corrida y genera el reporte
+        ejecutando = false;
+        return;
+      }
+      ejecutando = false;
+      if (animacionId) cancelAnimationFrame(animacionId);
+      document.getElementById("btn-iniciar").style.display = "block";
+      document.getElementById("btn-detener").style.display = "none";
+      document.getElementById("btn-generar").disabled = false;
+      document.getElementById("btn-limpiar").disabled = false;
+      document.getElementById("btn-precargado").disabled = false;
+    }
+
+    function generarPDF() {
+      if (!ultimaCorrida) return;
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+      const d = ultimaCorrida;
+
+      doc.setFillColor(15, 23, 42);
+      doc.rect(0, 0, 210, 26, "F");
+      doc.setTextColor(255, 255, 255);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(14);
+      doc.text(`Reporte: ${d.algoritmo} (Sudoku 16x16)`, 14, 12);
+
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(9);
+      doc.text(`Sistemas Inteligentes | Fecha: ${d.fecha}`, 14, 19);
+
+      doc.setTextColor(15, 23, 42);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(11);
+      doc.text("1. Parámetros y Estadísticas de Ejecución", 14, 34);
+
+      const filasTabla = [
+        ["Algoritmo Utilizado:", d.algoritmo, "Estado Final:", d.estado],
+        ["Tablero / Origen:", d.origen, "Pistas Iniciales:", `${d.pistasIniciales} / 256 (${256 - d.pistasIniciales} vacías)`],
+        ["Fitness Inicial (Conflictos):", `${d.fitnessInicial}`, "Fitness Final (Conflictos):", `${d.fitnessFinal} (-${d.reduccionPct}%)`],
+        ["Generaciones Ejecutadas:", `${d.generaciones}`, "Tiempo Total:", `${d.tiempoSeg} s (${d.velocidad} gen/s)`],
+        ["Tamaño de Población:", `${d.poblacion} individuos`, "Mutación / Reinicios:", `${d.mutacionBase} | ${d.reinicios} reinicios`]
+      ];
+
+      let y = 38;
+      doc.setFontSize(8.2);
+      filasTabla.forEach((fila, idx) => {
+        if (idx % 2 === 0) {
+          doc.setFillColor(241, 245, 249);
+          doc.rect(14, y, 182, 7, "F");
+        }
+        doc.setFont("helvetica", "bold");
+        doc.setTextColor(51, 65, 85);
+        doc.text(fila[0], 16, y + 4.8);
+
+        doc.setFont("helvetica", "normal");
+        doc.setTextColor(15, 23, 42);
+        doc.text(fila[1], 56, y + 4.8);
+
+        doc.setFont("helvetica", "bold");
+        doc.setTextColor(51, 65, 85);
+        doc.text(fila[2], 112, y + 4.8);
+
+        doc.setFont("helvetica", "normal");
+        doc.setTextColor(15, 23, 42);
+        doc.text(fila[3], 150, y + 4.8);
+        y += 7;
+      });
+
+      y += 6;
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(11);
+      doc.setTextColor(15, 23, 42);
+      doc.text("2. Curva de Convergencia (Conflictos vs. Generación)", 14, y);
+
+      const gx = 14, gy = y + 3, gw = 182, gh = 42;
+      doc.setDrawColor(203, 213, 225);
+      doc.setFillColor(248, 250, 252);
+      doc.rect(gx, gy, gw, gh, "FD");
+
+      if (d.historial.length > 1) {
+        const maxE = Math.max(...d.historial, 10);
+        doc.setDrawColor(2, 132, 199);
+        doc.setLineWidth(0.5);
+        for (let i = 1; i < d.historial.length; i++) {
+          const x1 = gx + 4 + ((i - 1) / (d.historial.length - 1)) * (gw - 8);
+          const y1 = gy + gh - 4 - (d.historial[i - 1] / maxE) * (gh - 8);
+          const x2 = gx + 4 + (i / (d.historial.length - 1)) * (gw - 8);
+          const y2 = gy + gh - 4 - (d.historial[i] / maxE) * (gh - 8);
+          doc.line(x1, y1, x2, y2);
+        }
+      }
+
+      y = gy + gh + 8;
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(11);
+      doc.setTextColor(15, 23, 42);
+      doc.text("3. Estado Final del Tablero 16×16", 14, y);
+
+      const cellSize = 6.8;
+      const boardSize = cellSize * 16;
+      const bx = (210 - boardSize) / 2;
+      const by = y + 3;
+
+      doc.setFontSize(7.2);
+      for (let r = 0; r < N; r++) {
+        for (let c = 0; c < N; c++) {
+          const cx = bx + c * cellSize;
+          const cy = by + r * cellSize;
+          const esPista = d.tableroOriginal[r][c] !== 0;
+          const fueDeducida = d.esDeducida[r][c];
+
+          if (esPista) {
+            doc.setFillColor(226, 232, 240);
+            doc.rect(cx, cy, cellSize, cellSize, "F");
+            doc.setFont("helvetica", "bold");
+            doc.setTextColor(15, 23, 42);
+          } else if (fueDeducida) {
+            doc.setFillColor(243, 232, 255);
+            doc.rect(cx, cy, cellSize, cellSize, "F");
+            doc.setFont("helvetica", "bold");
+            doc.setTextColor(107, 33, 168);
+          } else {
+            doc.setFont("helvetica", "normal");
+            doc.setTextColor(2, 132, 199);
+          }
+
+          doc.setDrawColor(203, 213, 225);
+          doc.setLineWidth(0.15);
+          doc.rect(cx, cy, cellSize, cellSize, "S");
+
+          const val = d.tableroFinal[r][c];
+          const letra = val > 0 ? SIMBOLOS[val - 1] : ".";
+          doc.text(letra, cx + cellSize / 2, cy + cellSize * 0.68, { align: "center" });
+        }
+      }
+
+      doc.setDrawColor(15, 23, 42);
+      doc.setLineWidth(0.6);
+      for (let i = 0; i <= 4; i++) {
+        const pos = i * 4 * cellSize;
+        doc.line(bx + pos, by, bx + pos, by + boardSize);
+        doc.line(bx, by + pos, bx + boardSize, by + pos);
+      }
+
+      const tag = modoAlgoritmo === "puro" ? "AG_Puro" : "Memetico";
+      doc.save(`Reporte_Sudoku16x16_${tag}_Gen${d.generaciones}_Err${d.fitnessFinal}.pdf`);
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+      cargarPrecargado1();
+    });
+  </script>
+</body>
+</html>
